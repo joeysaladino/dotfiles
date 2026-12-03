@@ -1,0 +1,64 @@
+
+add_newline = true
+command_timeout = 1000
+
+format = """
+$directory\
+$git_branch\
+$git_status\
+$kubernetes\
+$golang\
+$python\
+$docker_context\
+$cmd_duration\
+$line_break\
+$character"""
+
+[directory]
+style = "bold #89b4fa"
+format = "[󰉋 $path]($style) "
+truncation_length = 3
+truncate_to_repo = false
+
+[git_branch]
+symbol = " "
+style = "bold #cba6f7"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+style = "bold #f9e2af"
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = '=$count'
+deleted = '✘$count'
+renamed = '»$count'
+modified = '!$count'
+staged = '+$count'
+untracked = '?$count'
+
+[kubernetes]
+symbol = "☸ "
+disabled = false
+style = "bold #a6e3a1"
+format = '[$symbol$context( \($namespace\))]($style) '
+
+[golang]
+symbol = " "
+style = "bold #89dceb"
+
+[python]
+symbol = " "
+style = "bold #f9e2af"
+
+[docker_context]
+symbol = " "
+style = "bold #89b4fa"
+
+[cmd_duration]
+min_time = 2000
+format = "[󱎫 $duration](#fab387) "
+
+[character]
+success_symbol = "[❯](bold #a6e3a1)"
+error_symbol = "[❯](bold #f38ba8)"
+vimcmd_symbol = "[❮](bold #cba6f7)"
+

@@ -8,15 +8,36 @@ Configuration for Linux and macOS. Each tracked configuration belongs under one 
 | `linux/<tool>/` | Linux only |
 | `macos/<tool>/` | macOS only |
 
-The directories will appear as configurations are added. Check [AGENTS.md](AGENTS.md) for maintenance instructions.
+Check [AGENTS.md](AGENTS.md) for maintenance instructions.
 
 ## Installation
 
-1. Install the tool using your usual package manager or the tool's installation instructions.
-2. Find its configuration in `common/` and the directory for your OS. Read the tool's installation notes in this repo for the exact destination, prerequisites, and how shared settings and platform overrides fit together.
-3. Back up any existing configuration. Create the destination's parent directory if needed, then copy the selected file or symlink it using the absolute path to your checkout if the tool supports symlinks. Keep private overrides outside the checkout.
-4. Run the tool's configuration check, if available, and reload or restart the tool.
+From a checkout you intend to keep, run:
+
+```sh
+./install.sh
+```
+
+Automatic installation supports Arch Linux and macOS. Run it as your regular user. On Arch it uses `sudo pacman` for missing packages, including Foot and JetBrainsMono Nerd Font. Start with an up-to-date Arch system. On macOS it uses Homebrew for the shell tools and font, and starts the official Homebrew installer if needed. Package setup may ask for a password or confirmation.
+
+The installer installs Oh My Zsh if needed, validates the configs, and creates absolute symlinks to this checkout. Existing files or links at a destination are moved into adjacent `*.backup.*` directories. Rerunning skips already installed dependencies and links. Review any backed-up shell config for machine-specific settings you want to move into `.zshrc.local`.
+
+The installer also installs Neovim and LazyVim dependencies. It adds the [LazyVim starter](https://www.lazyvim.org/installation) only when Neovim's config path is unused. This is usually `${XDG_CONFIG_HOME:-$HOME/.config}/nvim`, and Neovim honors `NVIM_APPNAME` for alternate profiles. Existing Neovim configs are preserved. Launch `nvim` to download the starter's plugins, then run `:LazyHealth`.
+
+On Linux, the installer sets Zsh as your account's login shell if needed. The change may prompt for your password and takes effect after you log out and back in. On macOS, open a Zsh session and select JetBrainsMono Nerd Font in your terminal profile. For other Linux distributions, install the dependencies with your package manager and use the destinations below to copy or link the configs after backing up existing files.
 
 ## Before publishing
 
 Review staged files and the history of every branch and tag you intend to publish. Git history can retain removed configs and expose author and committer email addresses. Review those addresses for public release and use a public-safe commit email for future commits. Run a secret scanner against both the files and the history, then review for machine-specific paths and other private details that scanners can miss.
+
+## Included configurations
+
+| Tool | Supported platforms | Destination |
+| --- | --- | --- |
+| Zsh and Oh My Zsh | Linux and macOS | [common/zsh/.zshrc](common/zsh/.zshrc) → `${ZDOTDIR:-$HOME}/.zshrc` |
+| Starship | Linux and macOS | [common/starship/starship.toml](common/starship/starship.toml) → `${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml` |
+| Foot | Linux with Wayland | [linux/foot/foot.ini](linux/foot/foot.ini) → `${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini` |
+
+- **Zsh and Oh My Zsh.** Install Oh My Zsh separately under `$HOME/.oh-my-zsh` or point `ZSH` to its installation before startup. The shared Zsh config enables the bundled `git` and `ssh-agent` plugins. Install `eza`, `zoxide`, `fzf`, `bat`, and `starship` for aliases, directory navigation, fuzzy finding with previews, and the prompt. Fuzzy finder shortcuts require a version that supports `fzf --zsh`. Put machine-specific exports, such as devkitPro paths, in `${ZDOTDIR:-$HOME}/.zshrc.local`, which loads at the end of startup. Validate with `zsh -n common/zsh/.zshrc` and open a new Zsh session.
+- **Starship.** Install Starship and select a Nerd Font in your terminal to render the prompt icons. If you use `STARSHIP_CONFIG`, install the file at that path. Validate with `STARSHIP_CONFIG="$PWD/common/starship/starship.toml" starship prompt` and open a new shell.
+- **Foot.** Install Foot and JetBrainsMono Nerd Font. Validate with `foot --check-config --config linux/foot/foot.ini` and open a new Foot window.
