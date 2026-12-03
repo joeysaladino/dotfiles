@@ -18,10 +18,13 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 zshrc="${ZDOTDIR:-$HOME}/.zshrc"
 starship_config="${STARSHIP_CONFIG:-$config_home/starship.toml}"
 foot_config="$config_home/foot/foot.ini"
+ghostty_config="$config_home/ghostty/config.ghostty"
+ghostty_source="$repo_dir/common/ghostty/config.ghostty"
+ghostty_bin="${GHOSTTY_BIN:-ghostty}"
 omz_dir="${ZSH:-$HOME/.oh-my-zsh}"
 platform="$(uname -s)"
 
-for path in "$zshrc" "$starship_config" "$foot_config" "$omz_dir"; do
+for path in "$zshrc" "$starship_config" "$foot_config" "$ghostty_config" "$omz_dir"; do
   [[ $path == /* ]] || die "Use absolute paths for config and Oh My Zsh locations: $path"
 done
 
@@ -31,7 +34,7 @@ fi
 
 install_arch_packages() {
   local package
-  local packages=(git zsh openssh eza zoxide fzf bat starship foot ttf-jetbrains-mono-nerd
+  local packages=(git zsh openssh eza zoxide fzf bat starship foot ghostty ttf-jetbrains-mono-nerd
     neovim curl gcc tree-sitter-cli ripgrep fd lazygit)
   local missing=()
   for package in "${packages[@]}"; do
@@ -68,6 +71,9 @@ install_mac_packages() {
   fi
   if ! brew list --cask font-jetbrains-mono-nerd-font >/dev/null 2>&1; then
     brew install --cask font-jetbrains-mono-nerd-font
+  fi
+  if ! command -v "$ghostty_bin" >/dev/null && ! brew list --cask ghostty >/dev/null 2>&1; then
+    brew install --cask ghostty
   fi
 }
 
@@ -138,6 +144,9 @@ case "$platform" in
     install_arch_packages
     ;;
   Darwin)
+    if [[ -z ${GHOSTTY_BIN:-} ]] && ! command -v ghostty >/dev/null; then
+      ghostty_bin=/Applications/Ghostty.app/Contents/MacOS/ghostty
+    fi
     install_mac_packages
     ;;
   *)
@@ -153,12 +162,15 @@ mkdir -p -m 700 -- "$HOME/.ssh"
 
 zsh -n "$repo_dir/common/zsh/.zshrc"
 STARSHIP_CONFIG="$repo_dir/common/starship/starship.toml" starship prompt >/dev/null
+command -v "$ghostty_bin" >/dev/null || die 'Could not locate Ghostty. Set GHOSTTY_BIN to the Ghostty executable.'
+"$ghostty_bin" +validate-config --config-file="$ghostty_source"
 if [[ $platform == Linux ]]; then
   foot --check-config --config "$repo_dir/linux/foot/foot.ini"
 fi
 
 link_config "$repo_dir/common/zsh/.zshrc" "$zshrc"
 link_config "$repo_dir/common/starship/starship.toml" "$starship_config"
+link_config "$ghostty_source" "$ghostty_config"
 install_lazyvim
 if [[ $platform == Linux ]]; then
   link_config "$repo_dir/linux/foot/foot.ini" "$foot_config"

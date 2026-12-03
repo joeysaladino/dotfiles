@@ -18,7 +18,7 @@ From a checkout you intend to keep, run:
 ./install.sh
 ```
 
-Automatic installation supports Arch Linux and macOS. Run it as your regular user. On Arch it uses `sudo pacman` for missing packages, including Foot and JetBrainsMono Nerd Font. Start with an up-to-date Arch system. On macOS it uses Homebrew for the shell tools and font, and starts the official Homebrew installer if needed. Package setup may ask for a password or confirmation.
+Automatic installation supports Arch Linux and macOS. Run it as your regular user. On Arch it uses `sudo pacman` for missing packages, including Foot, Ghostty, and JetBrainsMono Nerd Font. Start with an up-to-date Arch system. On macOS it uses Homebrew for Ghostty, the shell tools, and the font, and starts the official Homebrew installer if needed. The Ghostty cask requires macOS 13 or later. Package setup may ask for a password or confirmation.
 
 The installer installs Oh My Zsh if needed, validates the configs, and creates absolute symlinks to this checkout. Existing files or links at a destination are moved into adjacent `*.backup.*` directories. Rerunning skips already installed dependencies and links. Review any backed-up shell config for machine-specific settings you want to move into `.zshrc.local`.
 
@@ -37,7 +37,9 @@ Review staged files and the history of every branch and tag you intend to publis
 | Zsh and Oh My Zsh | Linux and macOS | [common/zsh/.zshrc](common/zsh/.zshrc) → `${ZDOTDIR:-$HOME}/.zshrc` |
 | Starship | Linux and macOS | [common/starship/starship.toml](common/starship/starship.toml) → `${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml` |
 | Foot | Linux with Wayland | [linux/foot/foot.ini](linux/foot/foot.ini) → `${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini` |
+| Ghostty | Linux and macOS | [common/ghostty/config.ghostty](common/ghostty/config.ghostty) → `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config.ghostty` |
 
 - **Zsh and Oh My Zsh.** Install Oh My Zsh separately under `$HOME/.oh-my-zsh` or point `ZSH` to its installation before startup. The shared Zsh config enables the bundled `git` and `ssh-agent` plugins. Install `eza`, `zoxide`, `fzf`, `bat`, and `starship` for aliases, directory navigation, fuzzy finding with previews, and the prompt. Fuzzy finder shortcuts require a version that supports `fzf --zsh`. Put machine-specific exports, such as devkitPro paths, in `${ZDOTDIR:-$HOME}/.zshrc.local`, which loads at the end of startup. Validate with `zsh -n common/zsh/.zshrc` and open a new Zsh session.
 - **Starship.** Install Starship and select a Nerd Font in your terminal to render the prompt icons. If you use `STARSHIP_CONFIG`, install the file at that path. Validate with `STARSHIP_CONFIG="$PWD/common/starship/starship.toml" starship prompt` and open a new shell.
 - **Foot.** Install Foot and JetBrainsMono Nerd Font. Validate with `foot --check-config --config linux/foot/foot.ini` and open a new Foot window.
+- **Ghostty.** The installer links the config at the XDG destination above on both platforms. For manual setup, install Ghostty 1.2.3 or later and JetBrainsMono Nerd Font, back up any existing config, then copy or symlink the file. Ghostty on macOS also reads `$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty` after the XDG config, so settings there take precedence. If the app is installed in a custom location, set `GHOSTTY_BIN` to its bundled executable when running the installer. Validate from the checkout with `ghostty +validate-config --config-file="$PWD/common/ghostty/config.ghostty"` using the bundled executable on macOS if needed, then restart Ghostty to load the config.
