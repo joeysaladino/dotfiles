@@ -175,3 +175,16 @@ fi
 if [[ -r "${ZDOTDIR:-$HOME}/.zshrc.local" ]]; then
   source "${ZDOTDIR:-$HOME}/.zshrc.local"
 fi
+
+# Load packaged plugins after fzf and local keybindings, with highlighting last.
+zsh_plugin_dir=/usr/share/zsh/plugins
+if [[ $OSTYPE == darwin* && -n ${HOMEBREW_PREFIX:-} ]]; then
+  zsh_plugin_dir="$HOMEBREW_PREFIX/share"
+fi
+for zsh_plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  zsh_plugin_file="$zsh_plugin_dir/$zsh_plugin/$zsh_plugin.zsh"
+  if [[ -r $zsh_plugin_file ]]; then
+    source "$zsh_plugin_file"
+  fi
+done
+unset zsh_plugin_dir zsh_plugin zsh_plugin_file

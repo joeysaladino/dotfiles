@@ -35,7 +35,7 @@ fi
 install_arch_packages() {
   local package
   local packages=(git zsh openssh eza zoxide fzf bat starship foot ghostty ttf-jetbrains-mono-nerd
-    neovim curl gcc tree-sitter-cli ripgrep fd lazygit)
+    neovim curl gcc tree-sitter-cli ripgrep fd lazygit zsh-autosuggestions zsh-syntax-highlighting)
   local missing=()
   for package in "${packages[@]}"; do
     if ! pacman -Q "$package" >/dev/null 2>&1; then
@@ -49,7 +49,8 @@ install_arch_packages() {
 
 install_mac_packages() {
   local installer package brew_env
-  local packages=(eza zoxide fzf bat starship neovim tree-sitter-cli ripgrep fd lazygit)
+  local packages=(eza zoxide fzf bat starship neovim tree-sitter-cli ripgrep fd lazygit
+    zsh-autosuggestions zsh-syntax-highlighting)
   local missing=()
   if ! command -v brew >/dev/null; then
     if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
