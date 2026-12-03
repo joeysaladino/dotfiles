@@ -100,6 +100,11 @@ if (( $+commands[eza] )); then
   alias lt='eza --tree --icons --level=2'
 fi
 
+# Alias paru to yay
+if (( $+commands[paru] )); then
+  alias yay='paru'
+fi
+
 # Smart directory navigation
 if (( $+commands[zoxide] )); then
   eval "$(zoxide init zsh)"
