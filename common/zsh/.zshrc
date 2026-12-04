@@ -144,6 +144,11 @@ fi
 
 # User configuration
 
+# Let Up bring earlier continuation lines back into the editable command buffer.
+# Oh My Zsh's arrow widgets already navigate embedded newlines within that buffer.
+# Keep this before .zshrc.local so local preferences can override it.
+zstyle ':zle:up-line-or-beginning-search' edit-buffer yes
+
 # export MANPATH="/usr/local/man:$MANPATH"
 
 # You may need to manually set your language environment

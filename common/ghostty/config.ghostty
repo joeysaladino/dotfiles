@@ -3,6 +3,16 @@ theme = Catppuccin Mocha
 font-family = JetBrainsMono Nerd Font
 font-size = 13
 
+# Optional font weight experiments (uncomment one approach).
+# macOS only: thicken strokes without selecting a different font face.
+# font-thicken = true
+# font-thicken-strength = 20
+# Linux and macOS: select a heavier installed face; check ghostty +list-fonts.
+# font-style = Medium
+# Variable fonts only: use a weight axis instead of a named style.
+# The patched JetBrainsMono Nerd Font above is not variable.
+# font-variation = wght=450
+
 background-opacity = 0.90
 background-blur = false
 

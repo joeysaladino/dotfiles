@@ -12,19 +12,44 @@ Check [AGENTS.md](AGENTS.md) for maintenance instructions.
 
 ## Installation
 
-From a checkout you intend to keep, run:
+Edit [install.conf](install.conf) to select the components you want, then run from a checkout you intend to keep:
 
 ```sh
 ./install.sh
 ```
 
-Automatic installation supports Arch Linux and macOS. Run it as your regular user. On Arch it uses `sudo pacman` for missing packages, including Foot, Ghostty, and JetBrainsMono Nerd Font. Start with an up-to-date Arch system. On macOS it uses Homebrew for Ghostty, the shell tools, and the font, and starts the official Homebrew installer if needed. The Ghostty cask requires macOS 13 or later. Package setup may ask for a password or confirmation.
+Automatic installation supports Arch Linux and macOS. Run it as your regular user. On Arch it uses `sudo pacman` for missing packages, including the selected terminals and JetBrainsMono Nerd Font. Start with an up-to-date Arch system. On macOS it uses Homebrew for the selected terminals, tools, and font, and starts the official Homebrew installer if needed. The Ghostty cask requires macOS 13 or later. Package setup may ask for a password or confirmation.
 
-The installer installs Oh My Zsh if needed, validates the configs, and creates absolute symlinks to this checkout. Existing files or links at a destination are moved into adjacent `*.backup.*` directories. Rerunning skips already installed dependencies and links. Review any backed-up shell config for machine-specific settings you want to move into `.zshrc.local`.
+For enabled components, the installer installs dependencies, validates the configs, and creates absolute symlinks to this checkout. Existing files or links at a destination are moved into adjacent `*.backup.*` directories. Rerunning skips already installed dependencies and links. Review any backed-up shell config for machine-specific settings you want to move into `.zshrc.local`.
 
-The installer also installs Neovim and LazyVim dependencies. It adds the [LazyVim starter](https://www.lazyvim.org/installation) only when Neovim's config path is unused. This is usually `${XDG_CONFIG_HOME:-$HOME/.config}/nvim`, and Neovim honors `NVIM_APPNAME` for alternate profiles. Existing Neovim configs are preserved. Launch `nvim` to download the starter's plugins, then run `:LazyHealth`.
+With `manage_neovim=true`, the installer installs Neovim and LazyVim dependencies. It adds the [LazyVim starter](https://www.lazyvim.org/installation) only when Neovim's config path is unused. This is usually `${XDG_CONFIG_HOME:-$HOME/.config}/nvim`, and Neovim honors `NVIM_APPNAME` for alternate profiles. Existing Neovim configs are preserved. Launch `nvim` to download the starter's plugins, then run `:LazyHealth`.
 
-On Linux, the installer sets Zsh as your account's login shell if needed. The change may prompt for your password and takes effect after you log out and back in. On macOS, open a Zsh session and select JetBrainsMono Nerd Font in your terminal profile. For other Linux distributions, install the dependencies with your package manager and use the destinations below to copy or link the configs after backing up existing files.
+On Linux, with `manage_shell=true` and `change_login_shell=true`, the installer sets Zsh as your account's login shell if needed. The change may prompt for your password and takes effect after you log out and back in. On macOS, open a Zsh session and select JetBrainsMono Nerd Font in your terminal profile. For other Linux distributions, install the dependencies with your package manager and use the destinations below to copy or link the configs after backing up existing files.
+
+## Installer options
+
+[install.conf](install.conf) stays in the checkout; it is not deployed to your home directory. It accepts `key=true` or `key=false`, blank lines, and `#` comments. Unknown keys and invalid values stop installation before any changes. Omitted options default to `false`.
+
+| Option | What it manages | Default |
+| --- | --- | --- |
+| `manage_shell` | Zsh, Oh My Zsh, Starship, shell tools/plugins, and SSH directory setup | `true` |
+| `manage_neovim` | Neovim, LazyVim starter, and editor dependencies | `true` |
+| `change_login_shell` | Linux login-shell change, when shell management is enabled | `true` |
+| `linux_foot` | Foot package and config on Linux | `false` |
+| `linux_ghostty` | Ghostty package and config on Linux | `false` |
+| `linux_kitty` | Kitty package and config on Linux | `true` |
+| `macos_ghostty` | Ghostty app and config on macOS | `true` |
+| `macos_kitty` | Kitty app and config on macOS | `false` |
+
+The defaults select Kitty on Linux and Ghostty on macOS. Enable multiple terminals to compare them, or disable all terminal options to use your existing terminal. Disabled components are skipped for package installation, validation, and linking; existing packages and configs remain in place. The Nerd Font is installed whenever any component is enabled. With everything disabled for the current OS, the installer exits without changes.
+
+For private machine preferences, keep an alternate options file outside the checkout and pass its absolute path:
+
+```sh
+DOTFILES_INSTALL_CONFIG="$HOME/.config/dotfiles/install.conf" ./install.sh
+```
+
+Copy `install.conf` there first and edit it. The alternate file replaces the repository options; it is parsed as data, not executed as shell code. Validate installer syntax with `bash -n install.sh`. Run `./install.sh --help` for usage. Only run the installer when ready to apply the selected components.
 
 ## Before publishing
 
@@ -38,10 +63,42 @@ Review staged files and the history of every branch and tag you intend to publis
 | Starship | Linux and macOS | [common/starship/starship.toml](common/starship/starship.toml) → `${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml` |
 | Foot | Linux with Wayland | [linux/foot/foot.ini](linux/foot/foot.ini) → `${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini` |
 | Ghostty | Linux and macOS | [common/ghostty/config.ghostty](common/ghostty/config.ghostty) → `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config.ghostty` |
+| Kitty | Linux and macOS | [common/kitty/kitty.conf](common/kitty/kitty.conf) → `${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf` |
 
 - **Zsh and Oh My Zsh.** Install Oh My Zsh separately under `$HOME/.oh-my-zsh` or point `ZSH` to its installation before startup. The shared Zsh config enables the bundled `git` and `ssh-agent` plugins. Install `eza`, `zoxide`, `fzf`, `bat`, and `starship` for aliases, directory navigation, fuzzy finding with previews, and the prompt. Fuzzy finder shortcuts require a version that supports `fzf --zsh`. Put machine-specific exports, such as devkitPro paths, in `${ZDOTDIR:-$HOME}/.zshrc.local`, which loads before the final Zsh plugins. Validate with `zsh -n common/zsh/.zshrc` and open a new Zsh session.
   The installer adds `zsh-autosuggestions` and `zsh-syntax-highlighting` through pacman on Arch or Homebrew on macOS. For manual setup on those platforms, install the packages of the same names. The shared Zsh config loads their scripts from `/usr/share/zsh/plugins` on Arch or `$HOMEBREW_PREFIX/share` on macOS, after fzf and local settings, with syntax highlighting last. Open a new Zsh session to use them.
+  Oh My Zsh's Up/Down widgets move through actual newlines in the current editing buffer. The shared config also enables `edit-buffer` for `up-line-or-beginning-search`: at a continuation prompt, Up brings earlier lines of the unfinished command back into the editor so they can be edited together. History prefix search remains available at the buffer boundary, and `Ctrl+R` still searches history. This setting loads before `.zshrc.local`, so local preferences can override it. Open a new shell to apply. A long command that merely wraps on screen is a single logical line to these widgets. See [Zsh's contributed line-editor widgets](https://zsh.sourceforge.io/Doc/Release/User-Contributions.html#ZLE-Functions).
 - **Starship.** Install Starship and select a Nerd Font in your terminal to render the prompt icons. If you use `STARSHIP_CONFIG`, install the file at that path. Validate with `STARSHIP_CONFIG="$PWD/common/starship/starship.toml" starship prompt` and open a new shell.
 - **Foot.** Install Foot and JetBrainsMono Nerd Font. Validate with `foot --check-config --config linux/foot/foot.ini` and open a new Foot window.
-- **Ghostty.** The installer links the config at the XDG destination above on both platforms. For manual setup, install Ghostty 1.2.3 or later and JetBrainsMono Nerd Font, back up any existing config, then copy or symlink the file. Ghostty on macOS also reads `$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty` after the XDG config, so settings there take precedence. If the app is installed in a custom location, set `GHOSTTY_BIN` to its bundled executable when running the installer. Validate from the checkout with `ghostty +validate-config --config-file="$PWD/common/ghostty/config.ghostty"` using the bundled executable on macOS if needed, then restart Ghostty to load the config.
+- **Ghostty.** When enabled, the installer links the config at the XDG destination above on both platforms. For manual setup, install Ghostty 1.2.3 or later and JetBrainsMono Nerd Font, back up any existing config, then copy or symlink the file. Ghostty on macOS also reads `$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty` after the XDG config, so settings there take precedence. If the app is installed in a custom location, set `GHOSTTY_BIN` to its bundled executable when running the installer. Validate from the checkout with `ghostty +validate-config --config-file="$PWD/common/ghostty/config.ghostty"` using the bundled executable on macOS if needed, then restart Ghostty to load the config.
   In a new Ghostty shell, interactive `ssh` automatically tries to install Ghostty's terminfo for the remote account and falls back to `xterm-256color` if installation fails. This uses [Ghostty's SSH shell integration](https://ghostty.org/docs/features/ssh#shell-integration).
+  The config includes commented font-weight experiments. `font-thicken` and `font-thicken-strength` only affect macOS. On Linux, try uncommenting `font-style = Medium` (or use `SemiBold` for more weight), after checking the faces with `ghostty +list-fonts`. This selects a heavier face on either OS; it does not change rasterizer stroke thickness. The `font-variation = wght=450` example requires switching to a variable font; the configured patched Nerd Font is not variable. See [Ghostty's font reference](https://ghostty.org/docs/config/reference#font-thicken) and [discussion #5948](https://github.com/ghostty-org/ghostty/discussions/5948).
+- **Kitty.** Install Kitty and JetBrainsMono Nerd Font on Linux or macOS. When enabled, the installer links the shared config at the XDG destination above, backing up existing files. For manual setup, back up the destination and copy or symlink `common/kitty/kitty.conf` there. It matches Ghostty's Catppuccin Mocha palette, 13-point font, 90% opacity, disabled blur, blinking beam cursor, and mouse hiding while typing. Transparency requires compositor support on Linux. There are no platform overrides or theme downloads. If Kitty is installed in a custom location, set `KITTY_BIN` to its executable for the installer; on macOS the installer also checks the standard app bundle.
+  Kitty's shell integration is enabled. For remote terminfo and shell setup, use `kitten ssh <host>` rather than relying on Ghostty's automatic SSH integration. See [Kitty's SSH kitten](https://sw.kovidgoyal.net/kitty/kittens/ssh/).
+  New Kitty instances start at 1000×600 pixels, matching Foot's configured size. `remember_window_size no` makes this size take precedence over the previous instance's saved size; your window manager may still control placement and sizing. Restart Kitty to apply the initial-size settings.
+  The tab bar appears at the top when two or more tabs are open, with numbered titles, slanted separators, and a lavender active tab. The shared config adds Ghostty's Linux tab shortcuts on both platforms while retaining Kitty's native macOS shortcuts:
+
+  | Shortcut | Action |
+  | --- | --- |
+  | `Ctrl+Shift+T` / `Ctrl+Shift+W` | Create a tab in the active pane's directory / close a tab (including all its splits) |
+  | `Alt+1` … `Alt+8` | Select tab 1 … 8 |
+  | `Alt+9` | Select the last tab |
+  | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+  | `Ctrl+Shift+Right` / `Ctrl+Shift+Left` | Next / previous tab |
+  | `Ctrl+PageDown` / `Ctrl+PageUp` | Next / previous tab |
+  | `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` | Move tab right / left |
+  | `Ctrl+Shift+N` | New OS window |
+  | `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / paste |
+  | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Increase / decrease / reset font size in the current OS window |
+  | `Ctrl+Enter` | Toggle fullscreen |
+  | `Ctrl+Shift+,` | Reload config |
+
+  These cover common tab, window, clipboard, and font controls; split and search bindings retain Kitty's behavior. `Alt+9` uses an oversized positive index because Kitty clamps it to the last tab; `goto_tab -1` would select the previously active tab. See [Kitty's tab settings and bindings](https://sw.kovidgoyal.net/kitty/conf/#tab-bar).
+
+  Validate without opening a window using Kitty's parser (use the bundled executable on macOS if needed):
+
+  ```sh
+  kitty +runpy 'import sys; from kitty.config import load_config; errors = []; options = load_config(sys.argv[1], accumulate_bad_lines=errors); print(*errors, sep="\n"); sys.exit(1 if errors or not options.config_paths else 0)' "$PWD/common/kitty/kitty.conf"
+  ```
+
+  Restart Kitty to apply all settings, or use `Ctrl+Shift+F5` (`Control+Command+,` on macOS) to reload reloadable settings. Review effective settings with `Ctrl+Shift+F6` (`Option+Command+,` on macOS).

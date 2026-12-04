@@ -7,7 +7,7 @@ die() {
 }
 
 if [[ ${1:-} == --help ]]; then
-  printf 'Usage: ./install.sh\nInstall dependencies and link dotfiles on Arch Linux or macOS.\n'
+  printf 'Usage: ./install.sh\nInstall selected components on Arch Linux or macOS.\nEdit install.conf or set DOTFILES_INSTALL_CONFIG to an alternate file.\n'
   exit 0
 fi
 [[ $# -eq 0 ]] || die 'Use --help for usage.'
@@ -21,23 +21,87 @@ foot_config="$config_home/foot/foot.ini"
 ghostty_config="$config_home/ghostty/config.ghostty"
 ghostty_source="$repo_dir/common/ghostty/config.ghostty"
 ghostty_bin="${GHOSTTY_BIN:-ghostty}"
+kitty_config="$config_home/kitty/kitty.conf"
+kitty_source="$repo_dir/common/kitty/kitty.conf"
+kitty_bin="${KITTY_BIN:-kitty}"
 omz_dir="${ZSH:-$HOME/.oh-my-zsh}"
 platform="$(uname -s)"
 
-for path in "$zshrc" "$starship_config" "$foot_config" "$ghostty_config" "$omz_dir"; do
+options_file="${DOTFILES_INSTALL_CONFIG:-$repo_dir/install.conf}"
+manage_shell=false
+manage_neovim=false
+change_login_shell=false
+linux_foot=false
+linux_ghostty=false
+linux_kitty=false
+macos_ghostty=false
+macos_kitty=false
+[[ -r $options_file ]] || die "Could not read options file: $options_file"
+options_line_number=0
+while IFS= read -r options_line || [[ -n $options_line ]]; do
+  options_line_number=$((options_line_number + 1))
+  [[ $options_line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+  if [[ $options_line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*(true|false)[[:space:]]*(#.*)?$ ]]; then
+    option_name=${BASH_REMATCH[1]}
+    option_value=${BASH_REMATCH[2]}
+    case "$option_name" in
+      manage_shell|manage_neovim|change_login_shell|linux_foot|linux_ghostty|linux_kitty|macos_ghostty|macos_kitty)
+        printf -v "$option_name" '%s' "$option_value"
+        ;;
+      *) die "Unknown option at $options_file:$options_line_number: $option_name" ;;
+    esac
+  else
+    die "Expected option=true or option=false at $options_file:$options_line_number"
+  fi
+done < "$options_file"
+
+manage_foot=false
+manage_ghostty=false
+manage_kitty=false
+case "$platform" in
+  Linux) manage_foot=$linux_foot; manage_ghostty=$linux_ghostty; manage_kitty=$linux_kitty ;;
+  Darwin) manage_ghostty=$macos_ghostty; manage_kitty=$macos_kitty ;;
+  *) die "Unsupported operating system: $platform" ;;
+esac
+printf 'Selected: shell=%s neovim=%s foot=%s ghostty=%s kitty=%s\n' \
+  "$manage_shell" "$manage_neovim" "$manage_foot" "$manage_ghostty" "$manage_kitty"
+if ! $manage_shell && ! $manage_neovim && ! $manage_foot && ! $manage_ghostty && ! $manage_kitty; then
+  printf 'Nothing selected; no changes made.\n'
+  exit 0
+fi
+
+config_paths=()
+if $manage_shell; then
+  config_paths+=("$zshrc" "$starship_config" "$omz_dir")
+fi
+if $manage_foot; then config_paths+=("$foot_config"); fi
+if $manage_ghostty; then config_paths+=("$ghostty_config"); fi
+if $manage_kitty; then config_paths+=("$kitty_config"); fi
+for path in ${config_paths[@]+"${config_paths[@]}"}; do
   [[ $path == /* ]] || die "Use absolute paths for config and Oh My Zsh locations: $path"
 done
 
-if [[ ! -r "$omz_dir/oh-my-zsh.sh" && ( -e "$omz_dir" || -L "$omz_dir" ) ]]; then
+if $manage_shell && [[ ! -r "$omz_dir/oh-my-zsh.sh" && ( -e "$omz_dir" || -L "$omz_dir" ) ]]; then
   die "Existing Oh My Zsh location has no readable oh-my-zsh.sh: $omz_dir"
 fi
 
 install_arch_packages() {
   local package
-  local packages=(git zsh openssh eza zoxide fzf bat starship foot ghostty ttf-jetbrains-mono-nerd
-    neovim curl gcc tree-sitter-cli ripgrep fd lazygit zsh-autosuggestions zsh-syntax-highlighting)
+  local packages=()
+  if $manage_shell; then
+    packages+=(git zsh openssh eza zoxide fzf bat starship zsh-autosuggestions zsh-syntax-highlighting)
+  fi
+  if $manage_neovim; then
+    packages+=(git neovim curl gcc tree-sitter-cli ripgrep fd lazygit)
+  fi
+  if $manage_foot; then packages+=(foot); fi
+  if $manage_ghostty; then packages+=(ghostty); fi
+  if $manage_kitty; then packages+=(kitty); fi
+  if $manage_shell || $manage_neovim || $manage_foot || $manage_ghostty || $manage_kitty; then
+    packages+=(ttf-jetbrains-mono-nerd)
+  fi
   local missing=()
-  for package in "${packages[@]}"; do
+  for package in ${packages[@]+"${packages[@]}"}; do
     if ! pacman -Q "$package" >/dev/null 2>&1; then
       missing+=("$package")
     fi
@@ -49,8 +113,11 @@ install_arch_packages() {
 
 install_mac_packages() {
   local installer package brew_env
-  local packages=(eza zoxide fzf bat starship neovim tree-sitter-cli ripgrep fd lazygit
-    zsh-autosuggestions zsh-syntax-highlighting)
+  local packages=()
+  if $manage_shell; then
+    packages+=(eza zoxide fzf bat starship zsh-autosuggestions zsh-syntax-highlighting)
+  fi
+  if $manage_neovim; then packages+=(neovim tree-sitter-cli ripgrep fd lazygit); fi
   local missing=()
   if ! command -v brew >/dev/null; then
     if [[ ! -x /opt/homebrew/bin/brew && ! -x /usr/local/bin/brew ]]; then
@@ -62,7 +129,7 @@ install_mac_packages() {
   command -v brew >/dev/null || die 'Could not locate Homebrew.'
   brew_env="$(brew shellenv bash)"
   eval "$brew_env"
-  for package in "${packages[@]}"; do
+  for package in ${packages[@]+"${packages[@]}"}; do
     if ! brew list --formula "$package" >/dev/null 2>&1; then
       missing+=("$package")
     fi
@@ -73,8 +140,11 @@ install_mac_packages() {
   if ! brew list --cask font-jetbrains-mono-nerd-font >/dev/null 2>&1; then
     brew install --cask font-jetbrains-mono-nerd-font
   fi
-  if ! command -v "$ghostty_bin" >/dev/null && ! brew list --cask ghostty >/dev/null 2>&1; then
+  if $manage_ghostty && ! command -v "$ghostty_bin" >/dev/null && ! brew list --cask ghostty >/dev/null 2>&1; then
     brew install --cask ghostty
+  fi
+  if $manage_kitty && ! command -v "$kitty_bin" >/dev/null && ! brew list --cask kitty >/dev/null 2>&1; then
+    brew install --cask kitty
   fi
 }
 
@@ -148,6 +218,9 @@ case "$platform" in
     if [[ -z ${GHOSTTY_BIN:-} ]] && ! command -v ghostty >/dev/null; then
       ghostty_bin=/Applications/Ghostty.app/Contents/MacOS/ghostty
     fi
+    if [[ -z ${KITTY_BIN:-} ]] && ! command -v kitty >/dev/null; then
+      kitty_bin=/Applications/kitty.app/Contents/MacOS/kitty
+    fi
     install_mac_packages
     ;;
   *)
@@ -155,30 +228,52 @@ case "$platform" in
     ;;
 esac
 
-if [[ ! -r "$omz_dir/oh-my-zsh.sh" ]]; then
-  mkdir -p -- "$(dirname -- "$omz_dir")"
-  git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir"
-fi
-mkdir -p -m 700 -- "$HOME/.ssh"
+if $manage_shell; then
+  if [[ ! -r "$omz_dir/oh-my-zsh.sh" ]]; then
+    mkdir -p -- "$(dirname -- "$omz_dir")"
+    git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$omz_dir"
+  fi
+  mkdir -p -m 700 -- "$HOME/.ssh"
 
-zsh -n "$repo_dir/common/zsh/.zshrc"
-STARSHIP_CONFIG="$repo_dir/common/starship/starship.toml" starship prompt >/dev/null
-command -v "$ghostty_bin" >/dev/null || die 'Could not locate Ghostty. Set GHOSTTY_BIN to the Ghostty executable.'
-"$ghostty_bin" +validate-config --config-file="$ghostty_source"
-if [[ $platform == Linux ]]; then
+  zsh -n "$repo_dir/common/zsh/.zshrc"
+  STARSHIP_CONFIG="$repo_dir/common/starship/starship.toml" starship prompt >/dev/null
+fi
+if $manage_ghostty; then
+  command -v "$ghostty_bin" >/dev/null || die 'Could not locate Ghostty. Set GHOSTTY_BIN to the Ghostty executable.'
+  "$ghostty_bin" +validate-config --config-file="$ghostty_source"
+fi
+if $manage_kitty; then
+  command -v "$kitty_bin" >/dev/null || die 'Could not locate Kitty. Set KITTY_BIN to the Kitty executable.'
+  # Use Kitty's own parser without opening a window or reading the user's config.
+  "$kitty_bin" +runpy '
+import sys
+from kitty.config import load_config
+errors = []
+options = load_config(sys.argv[1], accumulate_bad_lines=errors)
+for error in errors:
+    print(error, file=sys.stderr)
+sys.exit(1 if errors or not options.config_paths else 0)
+' "$kitty_source"
+fi
+if $manage_foot; then
   foot --check-config --config "$repo_dir/linux/foot/foot.ini"
 fi
 
-link_config "$repo_dir/common/zsh/.zshrc" "$zshrc"
-link_config "$repo_dir/common/starship/starship.toml" "$starship_config"
-link_config "$ghostty_source" "$ghostty_config"
-install_lazyvim
-if [[ $platform == Linux ]]; then
+if $manage_shell; then
+  link_config "$repo_dir/common/zsh/.zshrc" "$zshrc"
+  link_config "$repo_dir/common/starship/starship.toml" "$starship_config"
+fi
+if $manage_ghostty; then link_config "$ghostty_source" "$ghostty_config"; fi
+if $manage_kitty; then link_config "$kitty_source" "$kitty_config"; fi
+if $manage_neovim; then install_lazyvim; fi
+if $manage_foot; then
   link_config "$repo_dir/linux/foot/foot.ini" "$foot_config"
+fi
+if [[ $platform == Linux ]] && $manage_shell && $change_login_shell; then
   set_linux_login_shell
 fi
 
-printf 'Open a new Zsh session to load the configuration.\n'
-if [[ $platform == Darwin ]]; then
+if $manage_shell; then printf 'Open a new Zsh session to load the configuration.\n'; fi
+if [[ $platform == Darwin ]] && $manage_shell; then
   printf 'Select JetBrainsMono Nerd Font in your terminal settings.\n'
 fi
