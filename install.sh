@@ -23,6 +23,7 @@ ghostty_source="$repo_dir/common/ghostty/config.ghostty"
 ghostty_bin="${GHOSTTY_BIN:-ghostty}"
 kitty_config="$config_home/kitty/kitty.conf"
 kitty_source="$repo_dir/common/kitty/kitty.conf"
+kitty_macos_source="$repo_dir/macos/kitty/kitty-macos.conf"
 kitty_bin="${KITTY_BIN:-kitty}"
 omz_dir="${ZSH:-$HOME/.oh-my-zsh}"
 platform="$(uname -s)"
@@ -45,23 +46,30 @@ while IFS= read -r options_line || [[ -n $options_line ]]; do
     option_name=${BASH_REMATCH[1]}
     option_value=${BASH_REMATCH[2]}
     case "$option_name" in
-      manage_shell|manage_neovim|change_login_shell|linux_foot|linux_ghostty|linux_kitty|macos_ghostty|macos_kitty)
-        printf -v "$option_name" '%s' "$option_value"
-        ;;
-      *) die "Unknown option at $options_file:$options_line_number: $option_name" ;;
+    manage_shell | manage_neovim | change_login_shell | linux_foot | linux_ghostty | linux_kitty | macos_ghostty | macos_kitty)
+      printf -v "$option_name" '%s' "$option_value"
+      ;;
+    *) die "Unknown option at $options_file:$options_line_number: $option_name" ;;
     esac
   else
     die "Expected option=true or option=false at $options_file:$options_line_number"
   fi
-done < "$options_file"
+done <"$options_file"
 
 manage_foot=false
 manage_ghostty=false
 manage_kitty=false
 case "$platform" in
-  Linux) manage_foot=$linux_foot; manage_ghostty=$linux_ghostty; manage_kitty=$linux_kitty ;;
-  Darwin) manage_ghostty=$macos_ghostty; manage_kitty=$macos_kitty ;;
-  *) die "Unsupported operating system: $platform" ;;
+Linux)
+  manage_foot=$linux_foot
+  manage_ghostty=$linux_ghostty
+  manage_kitty=$linux_kitty
+  ;;
+Darwin)
+  manage_ghostty=$macos_ghostty
+  manage_kitty=$macos_kitty
+  ;;
+*) die "Unsupported operating system: $platform" ;;
 esac
 printf 'Selected: shell=%s neovim=%s foot=%s ghostty=%s kitty=%s\n' \
   "$manage_shell" "$manage_neovim" "$manage_foot" "$manage_ghostty" "$manage_kitty"
@@ -81,7 +89,7 @@ for path in ${config_paths[@]+"${config_paths[@]}"}; do
   [[ $path == /* ]] || die "Use absolute paths for config and Oh My Zsh locations: $path"
 done
 
-if $manage_shell && [[ ! -r "$omz_dir/oh-my-zsh.sh" && ( -e "$omz_dir" || -L "$omz_dir" ) ]]; then
+if $manage_shell && [[ ! -r "$omz_dir/oh-my-zsh.sh" && (-e "$omz_dir" || -L "$omz_dir") ]]; then
   die "Existing Oh My Zsh location has no readable oh-my-zsh.sh: $omz_dir"
 fi
 
@@ -111,6 +119,23 @@ install_arch_packages() {
   fi
 }
 
+mac_jetbrains_nerd_font_present() {
+  local font_file
+  # Homebrew can collide with existing files even if macOS has disabled the faces.
+  for font_file in "$HOME/Library/Fonts"/JetBrainsMono*NerdFont*-*.ttf \
+                   /Library/Fonts/JetBrainsMono*NerdFont*-*.ttf; do
+    if [[ -f $font_file || -L $font_file ]]; then return 0; fi
+  done
+
+  # Also detect registered fonts installed under different names or elsewhere.
+  local font_families
+  font_families="$(/usr/bin/osascript -l JavaScript -e '
+    ObjC.import("AppKit");
+    ObjC.deepUnwrap($.NSFontManager.sharedFontManager.availableFontFamilies).join("\n")
+  ')" || return 1
+  grep -Eiq '^JetBrainsMono(NL)? Nerd Font( Mono| Propo)?$' <<< "$font_families"
+}
+
 install_mac_packages() {
   local installer package brew_env
   local packages=()
@@ -138,7 +163,11 @@ install_mac_packages() {
     brew install "${missing[@]}"
   fi
   if ! brew list --cask font-jetbrains-mono-nerd-font >/dev/null 2>&1; then
-    brew install --cask font-jetbrains-mono-nerd-font
+    if mac_jetbrains_nerd_font_present; then
+      printf 'Found existing JetBrainsMono Nerd Font files or faces. Skipping the Homebrew font cask.\n'
+    else
+      brew install --cask font-jetbrains-mono-nerd-font
+    fi
   fi
   if $manage_ghostty && ! command -v "$ghostty_bin" >/dev/null && ! brew list --cask ghostty >/dev/null 2>&1; then
     brew install --cask ghostty
@@ -154,8 +183,8 @@ install_lazyvim() {
   [[ $nvim_config == /* ]] || die 'Could not determine the Neovim config path.'
 
   if [[ -f "$nvim_config/lazyvim.json" ]] ||
-     { [[ -f "$nvim_config/lua/config/lazy.lua" ]] &&
-       grep -Fq 'LazyVim/LazyVim' "$nvim_config/lua/config/lazy.lua"; }; then
+    { [[ -f "$nvim_config/lua/config/lazy.lua" ]] &&
+      grep -Fq 'LazyVim/LazyVim' "$nvim_config/lua/config/lazy.lua"; }; then
     printf 'LazyVim is already configured at %s\n' "$nvim_config"
   elif [[ -e "$nvim_config" || -L "$nvim_config" ]]; then
     printf 'Skipped LazyVim because a Neovim config already exists at %s\n' "$nvim_config"
@@ -205,27 +234,27 @@ set_linux_login_shell() {
       printf 'Set your login shell to %s. Log out and back in to use it by default.\n' "$zsh_path"
       return
     fi
-  done < /etc/shells
+  done </etc/shells
   die 'No executable Zsh login shell was found in /etc/shells.'
 }
 
 case "$platform" in
-  Linux)
-    command -v pacman >/dev/null || die 'Automatic Linux installation requires an Arch-based distribution with pacman.'
-    install_arch_packages
-    ;;
-  Darwin)
-    if [[ -z ${GHOSTTY_BIN:-} ]] && ! command -v ghostty >/dev/null; then
-      ghostty_bin=/Applications/Ghostty.app/Contents/MacOS/ghostty
-    fi
-    if [[ -z ${KITTY_BIN:-} ]] && ! command -v kitty >/dev/null; then
-      kitty_bin=/Applications/kitty.app/Contents/MacOS/kitty
-    fi
-    install_mac_packages
-    ;;
-  *)
-    die "Unsupported operating system: $platform"
-    ;;
+Linux)
+  command -v pacman >/dev/null || die 'Automatic Linux installation requires an Arch-based distribution with pacman.'
+  install_arch_packages
+  ;;
+Darwin)
+  if [[ -z ${GHOSTTY_BIN:-} ]] && ! command -v ghostty >/dev/null; then
+    ghostty_bin=/Applications/Ghostty.app/Contents/MacOS/ghostty
+  fi
+  if [[ -z ${KITTY_BIN:-} ]] && ! command -v kitty >/dev/null; then
+    kitty_bin=/Applications/kitty.app/Contents/MacOS/kitty
+  fi
+  install_mac_packages
+  ;;
+*)
+  die "Unsupported operating system: $platform"
+  ;;
 esac
 
 if $manage_shell; then
@@ -244,16 +273,18 @@ if $manage_ghostty; then
 fi
 if $manage_kitty; then
   command -v "$kitty_bin" >/dev/null || die 'Could not locate Kitty. Set KITTY_BIN to the Kitty executable.'
+  kitty_sources=("$kitty_source")
+  if [[ $platform == Darwin ]]; then kitty_sources+=("$kitty_macos_source"); fi
   # Use Kitty's own parser without opening a window or reading the user's config.
   "$kitty_bin" +runpy '
 import sys
 from kitty.config import load_config
 errors = []
-options = load_config(sys.argv[1], accumulate_bad_lines=errors)
+options = load_config(*sys.argv[1:], accumulate_bad_lines=errors)
 for error in errors:
     print(error, file=sys.stderr)
-sys.exit(1 if errors or not options.config_paths else 0)
-' "$kitty_source"
+sys.exit(1 if errors or options.config_paths != tuple(sys.argv[1:]) else 0)
+' "${kitty_sources[@]}"
 fi
 if $manage_foot; then
   foot --check-config --config "$repo_dir/linux/foot/foot.ini"
@@ -264,7 +295,12 @@ if $manage_shell; then
   link_config "$repo_dir/common/starship/starship.toml" "$starship_config"
 fi
 if $manage_ghostty; then link_config "$ghostty_source" "$ghostty_config"; fi
-if $manage_kitty; then link_config "$kitty_source" "$kitty_config"; fi
+if $manage_kitty; then
+  if [[ $platform == Darwin ]]; then
+    link_config "$kitty_macos_source" "${kitty_config%/*}/kitty-macos.conf"
+  fi
+  link_config "$kitty_source" "$kitty_config"
+fi
 if $manage_neovim; then install_lazyvim; fi
 if $manage_foot; then
   link_config "$repo_dir/linux/foot/foot.ini" "$foot_config"

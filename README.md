@@ -20,6 +20,8 @@ Edit [install.conf](install.conf) to select the components you want, then run fr
 
 Automatic installation supports Arch Linux and macOS. Run it as your regular user. On Arch it uses `sudo pacman` for missing packages, including the selected terminals and JetBrainsMono Nerd Font. Start with an up-to-date Arch system. On macOS it uses Homebrew for the selected terminals, tools, and font, and starts the official Homebrew installer if needed. The Ghostty cask requires macOS 13 or later. Package setup may ask for a password or confirmation.
 
+On macOS, the installer skips the font cask when Homebrew already manages it, when macOS lists a JetBrainsMono Nerd Font family, or when matching Nerd Font files exist in `$HOME/Library/Fonts` or `/Library/Fonts`. If you installed only some variants manually, use Font Book to add or enable the family your terminal needs.
+
 For enabled components, the installer installs dependencies, validates the configs, and creates absolute symlinks to this checkout. Existing files or links at a destination are moved into adjacent `*.backup.*` directories. Rerunning skips already installed dependencies and links. Review any backed-up shell config for machine-specific settings you want to move into `.zshrc.local`.
 
 With `manage_neovim=true`, the installer installs Neovim and LazyVim dependencies. It adds the [LazyVim starter](https://www.lazyvim.org/installation) only when Neovim's config path is unused. This is usually `${XDG_CONFIG_HOME:-$HOME/.config}/nvim`, and Neovim honors `NVIM_APPNAME` for alternate profiles. Existing Neovim configs are preserved. Launch `nvim` to download the starter's plugins, then run `:LazyHealth`.
@@ -64,6 +66,7 @@ Review staged files and the history of every branch and tag you intend to publis
 | Foot | Linux with Wayland | [linux/foot/foot.ini](linux/foot/foot.ini) → `${XDG_CONFIG_HOME:-$HOME/.config}/foot/foot.ini` |
 | Ghostty | Linux and macOS | [common/ghostty/config.ghostty](common/ghostty/config.ghostty) → `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config.ghostty` |
 | Kitty | Linux and macOS | [common/kitty/kitty.conf](common/kitty/kitty.conf) → `${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf` |
+| Kitty shortcuts | macOS | [macos/kitty/kitty-macos.conf](macos/kitty/kitty-macos.conf) → `${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty-macos.conf` |
 
 - **Zsh and Oh My Zsh.** Install Oh My Zsh separately under `$HOME/.oh-my-zsh` or point `ZSH` to its installation before startup. The shared Zsh config enables the bundled `git` and `ssh-agent` plugins. Install `eza`, `zoxide`, `fzf`, `bat`, and `starship` for aliases, directory navigation, fuzzy finding with previews, and the prompt. Fuzzy finder shortcuts require a version that supports `fzf --zsh`. Put machine-specific exports, such as devkitPro paths, in `${ZDOTDIR:-$HOME}/.zshrc.local`, which loads before the final Zsh plugins. Validate with `zsh -n common/zsh/.zshrc` and open a new Zsh session.
   The installer adds `zsh-autosuggestions` and `zsh-syntax-highlighting` through pacman on Arch or Homebrew on macOS. For manual setup on those platforms, install the packages of the same names. The shared Zsh config loads their scripts from `/usr/share/zsh/plugins` on Arch or `$HOMEBREW_PREFIX/share` on macOS, after fzf and local settings, with syntax highlighting last. Open a new Zsh session to use them.
@@ -73,16 +76,19 @@ Review staged files and the history of every branch and tag you intend to publis
 - **Ghostty.** When enabled, the installer links the config at the XDG destination above on both platforms. For manual setup, install Ghostty 1.2.3 or later and JetBrainsMono Nerd Font, back up any existing config, then copy or symlink the file. Ghostty on macOS also reads `$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghostty` after the XDG config, so settings there take precedence. If the app is installed in a custom location, set `GHOSTTY_BIN` to its bundled executable when running the installer. Validate from the checkout with `ghostty +validate-config --config-file="$PWD/common/ghostty/config.ghostty"` using the bundled executable on macOS if needed, then restart Ghostty to load the config.
   In a new Ghostty shell, interactive `ssh` automatically tries to install Ghostty's terminfo for the remote account and falls back to `xterm-256color` if installation fails. This uses [Ghostty's SSH shell integration](https://ghostty.org/docs/features/ssh#shell-integration).
   The config includes commented font-weight experiments. `font-thicken` and `font-thicken-strength` only affect macOS. On Linux, try uncommenting `font-style = Medium` (or use `SemiBold` for more weight), after checking the faces with `ghostty +list-fonts`. This selects a heavier face on either OS; it does not change rasterizer stroke thickness. The `font-variation = wght=450` example requires switching to a variable font; the configured patched Nerd Font is not variable. See [Ghostty's font reference](https://ghostty.org/docs/config/reference#font-thicken) and [discussion #5948](https://github.com/ghostty-org/ghostty/discussions/5948).
-- **Kitty.** Install Kitty and JetBrainsMono Nerd Font on Linux or macOS. When enabled, the installer links the shared config at the XDG destination above, backing up existing files. For manual setup, back up the destination and copy or symlink `common/kitty/kitty.conf` there. It matches Ghostty's Catppuccin Mocha palette, 13-point font, 90% opacity, disabled blur, blinking beam cursor, and mouse hiding while typing. Transparency requires compositor support on Linux. There are no platform overrides or theme downloads. If Kitty is installed in a custom location, set `KITTY_BIN` to its executable for the installer; on macOS the installer also checks the standard app bundle.
+- **Kitty.** Install Kitty and the `JetBrainsMono Nerd Font Mono` family on Linux or macOS. When enabled, the installer links the applicable files at the XDG destinations above, backing up existing files. For manual setup, back up the destinations and copy or symlink the applicable files. On macOS, Kitty loads `kitty-macos.conf` after the shared tab and line-editing bindings through the `KITTY_OS` include. Kitty uses the Catppuccin Mocha palette, a 13-point font, 90% opacity, disabled blur, a blinking beam cursor, and mouse hiding while typing. Transparency requires compositor support on Linux. If Kitty is installed in a custom location, set `KITTY_BIN` to its executable for the installer. On macOS the installer also checks the standard app bundle.
+  On macOS, Kitty can fall back to Menlo when Core Text lacks the monospace trait for the standard `JetBrainsMono Nerd Font` family. The `Mono` variant has that trait. After restarting Kitty, use `Option+Command+,` to check the selected font faces.
   Kitty's shell integration is enabled. For remote terminfo and shell setup, use `kitten ssh <host>` rather than relying on Ghostty's automatic SSH integration. See [Kitty's SSH kitten](https://sw.kovidgoyal.net/kitty/kittens/ssh/).
   New Kitty instances start at 1000×600 pixels, matching Foot's configured size. `remember_window_size no` makes this size take precedence over the previous instance's saved size; your window manager may still control placement and sizing. Restart Kitty to apply the initial-size settings.
-  The tab bar appears at the top when two or more tabs are open, with numbered titles, slanted separators, and a lavender active tab. The shared config adds Ghostty's Linux tab shortcuts on both platforms while retaining Kitty's native macOS shortcuts:
+  The tab bar appears at the top when two or more tabs are open, with numbered titles, slanted separators, and a lavender active tab.
 
   | Shortcut | Action |
   | --- | --- |
   | `Ctrl+Shift+T` / `Ctrl+Shift+W` | Create a tab in the active pane's directory / close a tab (including all its splits) |
-  | `Alt+1` … `Alt+8` | Select tab 1 … 8 |
-  | `Alt+9` | Select the last tab |
+  | `Alt+1` … `Alt+8` (Linux) | Select tab 1 … 8 |
+  | `Alt+9` (Linux) | Select the last tab |
+  | `Command+1` … `Command+9` (macOS) | Select tab 1 … 9 |
+  | `Alt+Left` / `Alt+Right` (Linux), `Command+Left` / `Command+Right` (macOS) | Move to the start / end of the input line |
   | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
   | `Ctrl+Shift+Right` / `Ctrl+Shift+Left` | Next / previous tab |
   | `Ctrl+PageDown` / `Ctrl+PageUp` | Next / previous tab |
@@ -93,12 +99,12 @@ Review staged files and the history of every branch and tag you intend to publis
   | `Ctrl+Enter` | Toggle fullscreen |
   | `Ctrl+Shift+,` | Reload config |
 
-  These cover common tab, window, clipboard, and font controls; split and search bindings retain Kitty's behavior. `Alt+9` uses an oversized positive index because Kitty clamps it to the last tab; `goto_tab -1` would select the previously active tab. See [Kitty's tab settings and bindings](https://sw.kovidgoyal.net/kitty/conf/#tab-bar).
+  On macOS, Command+number selects a tab instead of a split. Kitty clamps out-of-range tab numbers to the last tab, which is how Linux's `Alt+9` jumps to the last tab. The line-editing shortcuts send `Ctrl+A` and `Ctrl+E`, which Zsh and Bash use for line movement in Emacs editing mode. These keys replace the usual Alt+arrow behavior in Kitty on Linux. See [Kitty's tab settings and bindings](https://sw.kovidgoyal.net/kitty/conf/#tab-bar).
 
   Validate without opening a window using Kitty's parser (use the bundled executable on macOS if needed):
 
   ```sh
-  kitty +runpy 'import sys; from kitty.config import load_config; errors = []; options = load_config(sys.argv[1], accumulate_bad_lines=errors); print(*errors, sep="\n"); sys.exit(1 if errors or not options.config_paths else 0)' "$PWD/common/kitty/kitty.conf"
+  kitty +runpy 'import sys; from kitty.config import load_config; errors = []; options = load_config(sys.argv[1], accumulate_bad_lines=errors); print(*errors, sep="\n"); sys.exit(1 if errors or not options.config_paths else 0)' "${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf"
   ```
 
   Restart Kitty to apply all settings, or use `Ctrl+Shift+F5` (`Control+Command+,` on macOS) to reload reloadable settings. Review effective settings with `Ctrl+Shift+F6` (`Option+Command+,` on macOS).
