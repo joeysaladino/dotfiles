@@ -25,9 +25,8 @@ style = "bold #89b4fa"
 format = "[󰉋 $path]($style) "
 repo_root_style = "bold #b4befe"
 repo_root_format = "[󰉋 $before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style) "
-truncation_length = 3
+truncation_length = 0
 truncate_to_repo = false
-fish_style_pwd_dir_length = 1
 
 [git_branch]
 symbol = " "
