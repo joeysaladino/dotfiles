@@ -100,6 +100,36 @@ if (( $+commands[eza] )); then
   alias lt='eza --tree --icons --level=2'
 fi
 
+if (( $+commands[kubectl] )); then
+  alias k='kubectl'
+  alias kg='kubectl get'
+  alias kgp='kubectl get pods'
+  alias kgpa='kubectl get pods --all-namespaces'
+  alias kgd='kubectl get deployments'
+  alias kgs='kubectl get services'
+  alias kgn='kubectl get nodes'
+  alias kd='kubectl describe'
+  alias kl='kubectl logs'
+  alias klf='kubectl logs --follow'
+  alias kex='kubectl exec -it'
+  alias kctx='kubectl config use-context'
+  alias kctxs='kubectl config get-contexts'
+fi
+
+if (( $+commands[docker] )); then
+  alias dk='docker'
+  alias dps='docker ps'
+  alias dpsa='docker ps --all'
+  alias di='docker images'
+  alias dlogs='docker logs'
+  alias dlogf='docker logs --follow'
+  alias dex='docker exec -it'
+  alias dco='docker compose'
+  alias dcps='docker compose ps'
+  alias dcl='docker compose logs --follow'
+  alias dcup='docker compose up --detach'
+fi
+
 # Alias paru to yay
 if (( $+commands[paru] )); then
   alias yay='paru'
@@ -140,6 +170,95 @@ unset fzf_init
 # Starship prompt
 if (( $+commands[starship] )); then
   eval "$(starship init zsh)"
+
+  # Starship handles the kubeconfig and rendering. ZLE decides when to show it.
+  _dotfiles_is_kubernetes_command() {
+    setopt localoptions extendedglob
+    local -a tokens kubernetes_commands alias_words
+    if [[ -o interactivecomments ]]; then
+      tokens=("${(Z:C:)1}")
+    else
+      tokens=("${(z)1}")
+    fi
+    zstyle -a ':dotfiles:starship:kubernetes' commands kubernetes_commands ||
+      kubernetes_commands=(kubectl helm kubectx kubens oc istioctl k9s helmfile flux stern kubeseal skaffold)
+
+    local token command_name
+    local -i command_position=1
+    for token in "${tokens[@]}"; do
+      case $token in
+        (';'|'&'|'&&'|'||'|'|'|'|&')
+          command_position=1
+          continue
+          ;;
+      esac
+      (( command_position )) || continue
+      case $token in
+        (command|exec|env|sudo|time|noglob|nocorrect|--)
+          continue
+          ;;
+      esac
+      [[ $token == [a-zA-Z_][a-zA-Z_0-9]#=* ]] && continue
+      command_name=${(Q)token}
+      command_name=${command_name:t}
+      (( kubernetes_commands[(Ie)$command_name] )) && return 0
+      if [[ -n ${aliases[$token]} ]]; then
+        alias_words=("${(z)aliases[$token]}")
+        command_name=${(Q)alias_words[1]}
+        command_name=${command_name:t}
+        (( kubernetes_commands[(Ie)$command_name] )) && return 0
+      fi
+      command_position=0
+    done
+    return 1
+  }
+
+  _dotfiles_redraw_kubernetes_prompt() {
+    (( ${+_dotfiles_prompt_finished} )) && return 0
+    local -i show=0
+    if [[ $CONTEXT == start ]] && _dotfiles_is_kubernetes_command "$BUFFER"; then
+      show=1
+    fi
+    if (( show != ${+DOTFILES_SHOW_KUBERNETES} )); then
+      if (( show )); then
+        export DOTFILES_SHOW_KUBERNETES=1
+      else
+        unset DOTFILES_SHOW_KUBERNETES
+      fi
+      zle reset-prompt
+    fi
+    return 0
+  }
+
+  _dotfiles_reset_prompt_state() {
+    unset DOTFILES_SHOW_KUBERNETES _dotfiles_prompt_finished
+  }
+
+  _dotfiles_finish_prompt() {
+    # ZLE can call the redraw hook again while printing the submitted line.
+    typeset -g _dotfiles_prompt_finished=1
+    unset DOTFILES_SHOW_KUBERNETES
+    if [[ $CONTEXT == start && -n ${BUFFER//[[:space:]]/} ]] &&
+       zstyle -T ':dotfiles:starship' transient-prompt; then
+      # Use temporary prompt values for the submitted line in scrollback.
+      local full_prompt=$PROMPT full_rprompt=$RPROMPT
+      {
+        PROMPT='❯ ' RPROMPT=''
+        zle .reset-prompt
+        zle -R
+      } always {
+        PROMPT=$full_prompt RPROMPT=$full_rprompt
+      }
+    fi
+    return 0
+  }
+
+  _dotfiles_reset_prompt_state
+  autoload -Uz add-zsh-hook add-zle-hook-widget
+  # An interrupted edit can bypass line-finish.
+  add-zsh-hook precmd _dotfiles_reset_prompt_state
+  add-zle-hook-widget line-pre-redraw _dotfiles_redraw_kubernetes_prompt
+  add-zle-hook-widget line-finish _dotfiles_finish_prompt
 fi
 
 # User configuration

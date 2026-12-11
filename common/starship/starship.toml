@@ -5,8 +5,9 @@ command_timeout = 1000
 format = """
 $directory\
 $git_branch\
+$git_state\
 $git_status\
-$kubernetes\
+$fill\
 $golang\
 $python\
 $docker_context\
@@ -14,16 +15,27 @@ $cmd_duration\
 $line_break\
 $character"""
 
+right_format = "$kubernetes"
+
+[fill]
+symbol = " "
+
 [directory]
 style = "bold #89b4fa"
 format = "[󰉋 $path]($style) "
+repo_root_style = "bold #b4befe"
+repo_root_format = "[󰉋 $before_root_path]($style)[$repo_root]($repo_root_style)[$path]($style) "
 truncation_length = 3
 truncate_to_repo = false
+fish_style_pwd_dir_length = 1
 
 [git_branch]
-symbol = " "
+symbol = " "
 style = "bold #cba6f7"
 format = "[$symbol$branch]($style) "
+
+[git_state]
+style = "bold #fab387"
 
 [git_status]
 style = "bold #f9e2af"
@@ -39,7 +51,12 @@ untracked = '?$count'
 symbol = "☸ "
 disabled = false
 style = "bold #a6e3a1"
-format = '[$symbol$context( \($namespace\))]($style) '
+format = '[$symbol$context( \($namespace\))]($style)'
+detect_env_vars = ["DOTFILES_SHOW_KUBERNETES"]
+contexts = [
+    { context_pattern = '^(dev|development)$', style = "bold #a6adc8" },
+    { context_pattern = '^(prod|production)$', style = "bold #f38ba8" },
+]
 
 [golang]
 symbol = " "
