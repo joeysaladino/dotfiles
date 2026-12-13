@@ -95,7 +95,7 @@ fi
 
 # Better command line tools
 if (( $+commands[eza] )); then
-  alias ls='eza --icons'
+  alias ls='eza --icons auto'
   alias ll='eza -lah --icons --git'
   alias lt='eza --tree --icons --level=2'
 fi
