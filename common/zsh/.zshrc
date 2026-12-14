@@ -183,7 +183,7 @@ if (( $+commands[starship] )); then
     zstyle -a ':dotfiles:starship:kubernetes' commands kubernetes_commands ||
       kubernetes_commands=(kubectl helm kubectx kubens oc istioctl k9s helmfile flux stern kubeseal skaffold)
 
-    local token command_name
+    local token command_name candidate
     local -i command_position=1
     for token in "${tokens[@]}"; do
       case $token in
@@ -201,12 +201,16 @@ if (( $+commands[starship] )); then
       [[ $token == [a-zA-Z_][a-zA-Z_0-9]#=* ]] && continue
       command_name=${(Q)token}
       command_name=${command_name:t}
-      (( kubernetes_commands[(Ie)$command_name] )) && return 0
+      for candidate in "${kubernetes_commands[@]}"; do
+        [[ $candidate == "$command_name" ]] && return 0
+      done
       if [[ -n ${aliases[$token]} ]]; then
         alias_words=("${(z)aliases[$token]}")
         command_name=${(Q)alias_words[1]}
         command_name=${command_name:t}
-        (( kubernetes_commands[(Ie)$command_name] )) && return 0
+        for candidate in "${kubernetes_commands[@]}"; do
+          [[ $candidate == "$command_name" ]] && return 0
+        done
       fi
       command_position=0
     done
@@ -312,3 +316,8 @@ for zsh_plugin in zsh-autosuggestions zsh-syntax-highlighting; do
   fi
 done
 unset zsh_plugin_dir zsh_plugin zsh_plugin_file
+
+# Kubectl krew plugin
+export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
+
+export PATH="$(brew --prefix libpq)/bin:$PATH"
