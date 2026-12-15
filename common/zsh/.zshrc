@@ -317,7 +317,3 @@ for zsh_plugin in zsh-autosuggestions zsh-syntax-highlighting; do
 done
 unset zsh_plugin_dir zsh_plugin zsh_plugin_file
 
-# Kubectl krew plugin
-export PATH="${KREW_ROOT:-$HOME/.krew}/bin:$PATH"
-
-export PATH="$(brew --prefix libpq)/bin:$PATH"
