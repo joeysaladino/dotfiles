@@ -113,6 +113,8 @@ Review staged files and the history of every branch and tag you intend to publis
 
   On macOS, Command+number selects a tab instead of a split. Kitty clamps out-of-range tab numbers to the last tab, which is how Linux's `Alt+9` jumps to the last tab. The line-editing shortcuts send `Ctrl+A` and `Ctrl+E`, which Zsh and Bash use for line movement in Emacs editing mode. These keys replace the usual Alt+arrow behavior in Kitty on Linux. See [Kitty's tab settings and bindings](https://sw.kovidgoyal.net/kitty/conf/#tab-bar).
 
+  Open links with Command+click on macOS or Ctrl+click on Linux. Add Shift when an application captures the mouse. Holding the same modifier while hovering over a labeled terminal hyperlink previews its destination. Double-click selection keeps common path and URL punctuation together. Normal selections trim trailing spaces when copied, and rectangular selections preserve them. See [Kitty's mouse settings](https://sw.kovidgoyal.net/kitty/conf/#mouse).
+
   Validate without opening a window using Kitty's parser (use the bundled executable on macOS if needed):
 
   ```sh
@@ -143,3 +145,5 @@ kitten themes --config-file-name=themes.conf "Tokyo Night Storm"
 | Tokyo Night | `Tokyo Night`, `Tokyo Night Storm`, `Tokyo Night Moon`, `Tokyo Night Day` |
 
 Keep `--config-file-name=themes.conf` in the command so the picker writes `themes.conf` and `current-theme.conf` in the local Kitty config directory, normally `${XDG_CONFIG_HOME:-$HOME/.config}/kitty` or `$KITTY_CONFIG_DIRECTORY` if set. The shared `kitty.conf` loads its Catppuccin Mocha defaults first, then the local theme. Move `themes.conf` aside and reload Kitty to restore the repository palette. See [Kitty's theme picker documentation](https://sw.kovidgoyal.net/kitty/kittens/themes/) for reload options.
+
+Running bare `kitten themes` adds a second theme include through the `kitty.conf` symlink. Use the command above to keep the include in `themes.conf`.
