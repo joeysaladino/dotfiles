@@ -23,8 +23,13 @@ ghostty_source="$repo_dir/common/ghostty/config.ghostty"
 ghostty_bin="${GHOSTTY_BIN:-ghostty}"
 kitty_config="$config_home/kitty/kitty.conf"
 kitty_source="$repo_dir/common/kitty/kitty.conf"
+kitty_terminfo_script="$repo_dir/common/kitty/install-terminfo.sh"
 kitty_macos_source="$repo_dir/macos/kitty/kitty-macos.conf"
 kitty_bin="${KITTY_BIN:-kitty}"
+# WezTerm loads $HOME/.wezterm.lua in preference to the XDG location.
+wezterm_config="$HOME/.wezterm.lua"
+wezterm_source="$repo_dir/common/wezterm/wezterm.lua"
+wezterm_bin="${WEZTERM_BIN:-wezterm}"
 omz_dir="${ZSH:-$HOME/.oh-my-zsh}"
 platform="$(uname -s)"
 
@@ -35,8 +40,10 @@ change_login_shell=false
 linux_foot=false
 linux_ghostty=false
 linux_kitty=false
+linux_wezterm=false
 macos_ghostty=false
 macos_kitty=false
+macos_wezterm=false
 [[ -r $options_file ]] || die "Could not read options file: $options_file"
 options_line_number=0
 while IFS= read -r options_line || [[ -n $options_line ]]; do
@@ -46,7 +53,7 @@ while IFS= read -r options_line || [[ -n $options_line ]]; do
     option_name=${BASH_REMATCH[1]}
     option_value=${BASH_REMATCH[2]}
     case "$option_name" in
-    manage_shell | manage_neovim | change_login_shell | linux_foot | linux_ghostty | linux_kitty | macos_ghostty | macos_kitty)
+    manage_shell | manage_neovim | change_login_shell | linux_foot | linux_ghostty | linux_kitty | linux_wezterm | macos_ghostty | macos_kitty | macos_wezterm)
       printf -v "$option_name" '%s' "$option_value"
       ;;
     *) die "Unknown option at $options_file:$options_line_number: $option_name" ;;
@@ -59,21 +66,24 @@ done <"$options_file"
 manage_foot=false
 manage_ghostty=false
 manage_kitty=false
+manage_wezterm=false
 case "$platform" in
 Linux)
   manage_foot=$linux_foot
   manage_ghostty=$linux_ghostty
   manage_kitty=$linux_kitty
+  manage_wezterm=$linux_wezterm
   ;;
 Darwin)
   manage_ghostty=$macos_ghostty
   manage_kitty=$macos_kitty
+  manage_wezterm=$macos_wezterm
   ;;
 *) die "Unsupported operating system: $platform" ;;
 esac
-printf 'Selected: shell=%s neovim=%s foot=%s ghostty=%s kitty=%s\n' \
-  "$manage_shell" "$manage_neovim" "$manage_foot" "$manage_ghostty" "$manage_kitty"
-if ! $manage_shell && ! $manage_neovim && ! $manage_foot && ! $manage_ghostty && ! $manage_kitty; then
+printf 'Selected: shell=%s neovim=%s foot=%s ghostty=%s kitty=%s wezterm=%s\n' \
+  "$manage_shell" "$manage_neovim" "$manage_foot" "$manage_ghostty" "$manage_kitty" "$manage_wezterm"
+if ! $manage_shell && ! $manage_neovim && ! $manage_foot && ! $manage_ghostty && ! $manage_kitty && ! $manage_wezterm; then
   printf 'Nothing selected; no changes made.\n'
   exit 0
 fi
@@ -85,6 +95,7 @@ fi
 if $manage_foot; then config_paths+=("$foot_config"); fi
 if $manage_ghostty; then config_paths+=("$ghostty_config"); fi
 if $manage_kitty; then config_paths+=("$kitty_config"); fi
+if $manage_wezterm; then config_paths+=("$wezterm_config"); fi
 for path in ${config_paths[@]+"${config_paths[@]}"}; do
   [[ $path == /* ]] || die "Use absolute paths for config and Oh My Zsh locations: $path"
 done
@@ -105,7 +116,8 @@ install_arch_packages() {
   if $manage_foot; then packages+=(foot); fi
   if $manage_ghostty; then packages+=(ghostty); fi
   if $manage_kitty; then packages+=(kitty); fi
-  if $manage_shell || $manage_neovim || $manage_foot || $manage_ghostty || $manage_kitty; then
+  if $manage_wezterm; then packages+=(wezterm); fi
+  if $manage_shell || $manage_neovim || $manage_foot || $manage_ghostty || $manage_kitty || $manage_wezterm; then
     packages+=(ttf-jetbrains-mono-nerd)
   fi
   local missing=()
@@ -169,11 +181,28 @@ install_mac_packages() {
       brew install --cask font-jetbrains-mono-nerd-font
     fi
   fi
-  if $manage_ghostty && ! command -v "$ghostty_bin" >/dev/null && ! brew list --cask ghostty >/dev/null 2>&1; then
-    brew install --cask ghostty
+  if $manage_ghostty && ! command -v "$ghostty_bin" >/dev/null; then
+    # A cask can be recorded by Homebrew without a usable executable
+    # (e.g. unlinked from /Applications); reinstall in that case.
+    if brew list --cask ghostty >/dev/null 2>&1; then
+      brew reinstall --cask ghostty
+    else
+      brew install --cask ghostty
+    fi
   fi
-  if $manage_kitty && ! command -v "$kitty_bin" >/dev/null && ! brew list --cask kitty >/dev/null 2>&1; then
-    brew install --cask kitty
+  if $manage_kitty && ! command -v "$kitty_bin" >/dev/null; then
+    if brew list --cask kitty >/dev/null 2>&1; then
+      brew reinstall --cask kitty
+    else
+      brew install --cask kitty
+    fi
+  fi
+  if $manage_wezterm && ! command -v "$wezterm_bin" >/dev/null; then
+    if brew list --cask wezterm >/dev/null 2>&1; then
+      brew reinstall --cask wezterm
+    else
+      brew install --cask wezterm
+    fi
   fi
 }
 
@@ -250,6 +279,9 @@ Darwin)
   if [[ -z ${KITTY_BIN:-} ]] && ! command -v kitty >/dev/null; then
     kitty_bin=/Applications/kitty.app/Contents/MacOS/kitty
   fi
+  if [[ -z ${WEZTERM_BIN:-} ]] && ! command -v wezterm >/dev/null; then
+    wezterm_bin=/Applications/WezTerm.app/Contents/MacOS/wezterm
+  fi
   install_mac_packages
   ;;
 *)
@@ -285,6 +317,23 @@ for error in errors:
     print(error, file=sys.stderr)
 sys.exit(1 if errors or options.config_paths != tuple(sys.argv[1:]) else 0)
 ' "${kitty_sources[@]}"
+  # The terminfo helper is run manually against remote hosts, not linked.
+  bash -n "$kitty_terminfo_script"
+fi
+if $manage_wezterm; then
+  command -v "$wezterm_bin" >/dev/null || die 'Could not locate WezTerm. Set WEZTERM_BIN to the WezTerm executable.'
+  # ls-fonts reports config errors on stderr but still exits 0, so check it.
+  wezterm_stderr="$(mktemp)"
+  if ! "$wezterm_bin" --config-file="$wezterm_source" ls-fonts >/dev/null 2>"$wezterm_stderr"; then
+    rm -f -- "$wezterm_stderr"
+    die 'WezTerm config validation failed.'
+  fi
+  if grep -q 'ERROR' "$wezterm_stderr"; then
+    cat "$wezterm_stderr" >&2
+    rm -f -- "$wezterm_stderr"
+    die 'WezTerm config validation failed.'
+  fi
+  rm -f -- "$wezterm_stderr"
 fi
 if $manage_foot; then
   foot --check-config --config "$repo_dir/linux/foot/foot.ini"
@@ -300,6 +349,13 @@ if $manage_kitty; then
     link_config "$kitty_macos_source" "${kitty_config%/*}/kitty-macos.conf"
   fi
   link_config "$kitty_source" "$kitty_config"
+fi
+if $manage_wezterm; then
+  # Drop a stale XDG link left by earlier versions of this installer.
+  if [[ -L "$config_home/wezterm/wezterm.lua" && "$config_home/wezterm/wezterm.lua" -ef "$wezterm_source" ]]; then
+    rm -- "$config_home/wezterm/wezterm.lua"
+  fi
+  link_config "$wezterm_source" "$wezterm_config"
 fi
 if $manage_neovim; then install_lazyvim; fi
 if $manage_foot; then

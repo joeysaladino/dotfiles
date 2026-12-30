@@ -40,8 +40,10 @@ On Linux, with `manage_shell=true` and `change_login_shell=true`, the installer 
 | `linux_foot` | Foot package and config on Linux | `false` |
 | `linux_ghostty` | Ghostty package and config on Linux | `false` |
 | `linux_kitty` | Kitty package and config on Linux | `true` |
+| `linux_wezterm` | WezTerm package and config on Linux | `false` |
 | `macos_ghostty` | Ghostty app and config on macOS | `true` |
 | `macos_kitty` | Kitty app and config on macOS | `false` |
+| `macos_wezterm` | WezTerm app and config on macOS | `false` |
 
 The defaults select Kitty on Linux and Ghostty on macOS. Enable multiple terminals to compare them, or disable all terminal options to use your existing terminal. Disabled components are skipped for package installation, validation, and linking; existing packages and configs remain in place. The Nerd Font is installed whenever any component is enabled. With everything disabled for the current OS, the installer exits without changes.
 
@@ -67,6 +69,8 @@ Review staged files and the history of every branch and tag you intend to publis
 | Ghostty | Linux and macOS | [common/ghostty/config.ghostty](common/ghostty/config.ghostty) → `${XDG_CONFIG_HOME:-$HOME/.config}/ghostty/config.ghostty` |
 | Kitty | Linux and macOS | [common/kitty/kitty.conf](common/kitty/kitty.conf) → `${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty.conf` |
 | Kitty shortcuts | macOS | [macos/kitty/kitty-macos.conf](macos/kitty/kitty-macos.conf) → `${XDG_CONFIG_HOME:-$HOME/.config}/kitty/kitty-macos.conf` |
+| Kitty terminfo helper | Linux and macOS | [common/kitty/install-terminfo.sh](common/kitty/install-terminfo.sh) → run from the checkout against remote hosts (not linked) |
+| WezTerm | Linux and macOS | [common/wezterm/wezterm.lua](common/wezterm/wezterm.lua) → `$HOME/.wezterm.lua` |
 
 - **Zsh and Oh My Zsh.** Install Oh My Zsh separately under `$HOME/.oh-my-zsh` or point `ZSH` to its installation before startup. The shared Zsh config enables the bundled `git` and `ssh-agent` plugins. Install `eza`, `zoxide`, `fzf`, `bat`, and `starship` for aliases, directory navigation, fuzzy finding with previews, and the prompt. Fuzzy finder shortcuts require a version that supports `fzf --zsh`. Put machine-specific exports, such as devkitPro paths, in `${ZDOTDIR:-$HOME}/.zshrc.local`, which loads before the final Zsh plugins. Validate with `zsh -n common/zsh/.zshrc` and open a new Zsh session.
   The installer adds `zsh-autosuggestions` and `zsh-syntax-highlighting` through pacman on Arch or Homebrew on macOS. For manual setup on those platforms, install the packages of the same names. The shared Zsh config loads their scripts from `/usr/share/zsh/plugins` on Arch or `$HOMEBREW_PREFIX/share` on macOS, after fzf and local settings, with syntax highlighting last. Open a new Zsh session to use them.
@@ -90,13 +94,22 @@ Review staged files and the history of every branch and tag you intend to publis
   The config includes commented font-weight experiments. `font-thicken` and `font-thicken-strength` only affect macOS. On Linux, try uncommenting `font-style = Medium` (or use `SemiBold` for more weight), after checking the faces with `ghostty +list-fonts`. This selects a heavier face on either OS; it does not change rasterizer stroke thickness. The `font-variation = wght=450` example requires switching to a variable font; the configured patched Nerd Font is not variable. See [Ghostty's font reference](https://ghostty.org/docs/config/reference#font-thicken) and [discussion #5948](https://github.com/ghostty-org/ghostty/discussions/5948).
 - **Kitty.** Install Kitty and the `JetBrainsMono Nerd Font Mono` family on Linux or macOS. When enabled, the installer links the applicable files at the XDG destinations above, backing up existing files. For manual setup, back up the destinations and copy or symlink the applicable files. On macOS, Kitty loads `kitty-macos.conf` after the shared tab and line-editing bindings through the `KITTY_OS` include. Kitty defaults to the Catppuccin Mocha palette and uses a 14-point font, 90% opacity, disabled blur, a blinking beam cursor, and mouse hiding while typing. Transparency requires compositor support on Linux. If Kitty is installed in a custom location, set `KITTY_BIN` to its executable for the installer. On macOS the installer also checks the standard app bundle.
   On macOS, Kitty can fall back to Menlo when Core Text lacks the monospace trait for the standard `JetBrainsMono Nerd Font` family. The `Mono` variant has that trait. After restarting Kitty, use `Option+Command+,` to check the selected font faces.
-  Kitty's shell integration is enabled. For remote terminfo and shell setup, use `kitten ssh <host>` rather than relying on Ghostty's automatic SSH integration. See [Kitty's SSH kitten](https://sw.kovidgoyal.net/kitty/kittens/ssh/).
+  Kitty's shell integration is enabled. For remote terminfo and shell setup, use `kitten ssh <host>` rather than relying on Ghostty's automatic SSH integration. It copies the `xterm-kitty` terminfo to the remote account and enables shell integration there. See [Kitty's SSH kitten](https://sw.kovidgoyal.net/kitty/kittens/ssh/).
+  Plain `ssh` does neither, so on a host without `xterm-kitty` terminfo the remote reports an unknown terminal type and pagers such as `less` (used by `systemctl status`) warn that the terminal is not fully functional, while `clear` and line editing degrade. Install the terminfo once per remote account from a local Kitty window with [common/kitty/install-terminfo.sh](common/kitty/install-terminfo.sh) (needs `infocmp`/`ssh` locally and `tic` remotely; it installs into `~/.terminfo` only, with no sudo):
+
+  ```sh
+  ./common/kitty/install-terminfo.sh user@host
+  ```
+
+  On a host where you have root access, installing the distribution's `kitty-terminfo` package system-wide is preferable, since a per-account install does not cover `sudo`/root. As a last resort, the shared Zsh config downgrades `TERM` to `xterm-256color` when `xterm-kitty` terminfo is missing, so sessions stay usable without kitty-specific features. That fallback only applies to shells using this `.zshrc`.
+  `Ctrl+Shift+T` uses `launch --cwd=root`, so a new tab from a `kitten ssh` window opens locally in the directory where the original shell was started, instead of reconnecting. If Kitty itself was started directly with `kitten ssh` as its initial command, the root process is that SSH session, so start SSH from a local shell for this behavior.
+  Pasting uses `paste_actions quote-urls-at-prompt,replace-dangerous-control-codes,confirm-if-large`: dangerous control codes are stripped silently and only pastes over 16 KiB confirm, instead of the default `confirm` prompt for multiline/control-code pastes. Multiline pastes then rely on bracketed paste from the remote shell, which `kitten ssh` and shell integration provide; over plain `ssh` without it, pasted newlines can execute line by line. See [Kitty's `paste_actions` documentation](https://sw.kovidgoyal.net/kitty/conf/#opt-kitty.paste_actions).
   New Kitty instances start at 1000×600 pixels, matching Foot's configured size. `remember_window_size no` makes this size take precedence over the previous instance's saved size; your window manager may still control placement and sizing. Restart Kitty to apply the initial-size settings.
   The tab bar appears at the top when two or more tabs are open, with numbered titles, slanted separators, and a lavender active tab.
 
   | Shortcut | Action |
   | --- | --- |
-  | `Ctrl+Shift+T` / `Ctrl+Shift+W` | Create a tab in the active pane's directory / close a tab (including all its splits) |
+  | `Ctrl+Shift+T` / `Ctrl+Shift+W` | Create a local tab in the original (root) process's directory, even from a `kitten ssh` window / close a tab (including all its splits) |
   | `Alt+1` … `Alt+8` (Linux) | Select tab 1 … 8 |
   | `Alt+9` (Linux) | Select the last tab |
   | `Command+1` … `Command+9` (macOS) | Select tab 1 … 9 |
@@ -122,6 +135,11 @@ Review staged files and the history of every branch and tag you intend to publis
   ```
 
   Restart Kitty to apply all settings, or use `Ctrl+Shift+F5` (`Control+Command+,` on macOS) to reload reloadable settings. Review effective settings with `Ctrl+Shift+F6` (`Option+Command+,` on macOS).
+
+- **WezTerm.** Install WezTerm and the `JetBrainsMono Nerd Font Mono` family on Linux or macOS. When enabled, the installer links the config at `$HOME/.wezterm.lua`, backing up existing files. For manual setup, back up the destination and copy or symlink the file. WezTerm loads `$HOME/.wezterm.lua` in preference to the XDG location, so an older `${XDG_CONFIG_HOME:-$HOME/.config}/wezterm/wezterm.lua` would be ignored. If WezTerm is installed in a custom location, set `WEZTERM_BIN` to its executable for the installer. On macOS the installer also checks the standard app bundle. Validate from the checkout with `wezterm --config-file="$PWD/common/wezterm/wezterm.lua" ls-fonts` (use the bundled executable on macOS if needed), then restart WezTerm.
+  The single Lua config mirrors the Kitty setup: 14-point JetBrainsMono Nerd Font Mono, 90% opacity, a blinking bar cursor, a top tab bar shown only with two or more tabs, WezTerm's built-in `Tokyo Night Moon` color scheme (change the `config.color_scheme` line to switch themes), and the same tab, line-editing, font-size, and reload shortcuts (Command instead of Alt for numbers and line editing on macOS). Only the tab-bar colors are hardcoded, to keep the lavender active tab from the Kitty setup. WezTerm has no slanted powerline tab separators, so the fancy tab bar is used instead. `Ctrl+Shift+T` always opens a local tab in the home directory, even from an SSH pane, using `SpawnCommandInNewTab` with the local domain instead of `SpawnTab`, which would inherit the SSH pane's working directory. Unlike Kitty's `--cwd=root`, the new tab does not remember the directory WezTerm was started from.
+  The config sets `term = "xterm-256color"` explicitly. Plain `ssh` to hosts without WezTerm terminfo then works without any per-host install, at the cost of WezTerm-specific features such as styled underlines. Zsh shell integration is enabled. WezTerm uses bracketed paste, so no paste confirmation setting is needed. See [WezTerm's configuration files](https://wezterm.org/config/files.html), [`term`](https://wezterm.org/config/lua/config/term.html), and [key assignments](https://wezterm.org/config/lua/keyassignment/index.html).
+  For machine-specific tweaks that should not be tracked in git, create `$HOME/.wezterm.local.lua` returning a table of overrides, e.g. `return { font_size = 16, color_scheme = 'Catppuccin Mocha' }`. The shared config loads it last when present and applies its values wholesale, so nested tables such as `colors` or `keys` replace the shared ones entirely. This is the equivalent of Kitty's `kitty-macos.conf` include, except it is loaded from the home directory instead of the config directory.
 
 ### Switching Kitty themes
 

@@ -1,6 +1,19 @@
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH
 
+# Fallback for plain `ssh` into hosts without kitty's terminfo installed:
+# downgrade TERM so `less`, `systemctl status`, `clear`, etc. work instead
+# of reporting "terminal is not fully functional" or an unknown terminal
+# type. Prefer `kitten ssh` or installing the terminfo once per remote
+# account (see README, Kitty); this only keeps the session usable.
+if [[ $TERM == xterm-kitty* ]]; then
+  if (( $+commands[infocmp] )); then
+    infocmp -x "$TERM" >/dev/null 2>&1 || export TERM=xterm-256color
+  elif [[ -z ${terminfo[clear]-} ]]; then
+    export TERM=xterm-256color
+  fi
+fi
+
 # Discover Homebrew tools in a fresh macOS shell.
 if [[ $OSTYPE == darwin* ]] && (( ! $+commands[brew] )); then
   if [[ -x /opt/homebrew/bin/brew ]]; then
