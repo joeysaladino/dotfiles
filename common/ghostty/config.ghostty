@@ -1,23 +1,30 @@
-theme = Catppuccin Mocha
+theme = TokyoNight Moon
 
 font-family = JetBrainsMono Nerd Font
-font-size = 13
+font-size = 15
 
 # Optional font weight experiments (uncomment one approach).
 # macOS only: thicken strokes without selecting a different font face.
 # font-thicken = true
-# font-thicken-strength = 20
+# font-thicken-strength = 5
 # Linux and macOS: select a heavier installed face; check ghostty +list-fonts.
 # font-style = Medium
-# Variable fonts only: use a weight axis instead of a named style.
-# The patched JetBrainsMono Nerd Font above is not variable.
-# font-variation = wght=450
 
-background-opacity = 0.90
-background-blur = false
+background-opacity = 0.80
+background-blur = true
 
 cursor-style = bar
 cursor-style-blink = true
 mouse-hide-while-typing = true
+
+macos-titlebar-style = tabs
+gtk-titlebar-style = tabs
+window-show-tab-bar = auto
+
+window-width = 120
+window-height = 36
+window-save-state = never
+# window-padding-x = 6
+# window-padding-y = 2
 
 shell-integration-features = ssh-env,ssh-terminfo
